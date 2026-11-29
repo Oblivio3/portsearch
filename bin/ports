@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Quick access to the network port cheat sheet.
+# Works from any directory once installed in ~/.local/bin.
+
+set -u
+
+find_file() {
+    if [ -n "${PORTS_CHEATSHEET_FILE:-}" ] && [ -r "$PORTS_CHEATSHEET_FILE" ]; then
+        printf '%s\n' "$PORTS_CHEATSHEET_FILE"
+        return 0
+    fi
+
+    script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
+    candidates=(
+        "${XDG_DATA_HOME:-$HOME/.local/share}/network-ports-cheatsheet/PORTS.txt"
+        "$script_dir/../PORTS.txt"
+        "$HOME/Documents/network-ports-cheatsheet/PORTS.txt"
+        "$HOME/Documents/network-ports-cheatsheet.txt"
+    )
+
+    for candidate in "${candidates[@]}"; do
+        if [ -r "$candidate" ]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+show_help() {
+    cat <<'EOF'
+ports - network port cheat sheet
+
+Usage:
+  ports                  Print the whole cheat sheet (pipe it: ports | grep -i ftp)
+  ports <search>         Show lines matching <search>, case-insensitive
+  ports -h | --help      Show this help
+
+Examples:
+  ports | grep -i telnet
+  ports 23
+  ports redis
+  ports '3306|5432|27017'      (extended regex works too)
+  ports '^23/'                 # exact port match
+
+Override the data file with:
+  export PORTS_CHEATSHEET_FILE=/path/to/PORTS.txt
+EOF
+}
+
+if ! FILE="$(find_file)"; then
+    echo "ports: could not find PORTS.txt" >&2
+    echo "       set PORTS_CHEATSHEET_FILE or run ./install.sh" >&2
+    exit 1
+fi
+
+case "${1:-}" in
+    -h|--help|help)
+        show_help
+        ;;
+    "")
+        cat "$FILE"
+        ;;
+    -*)
+        echo "ports: unknown option '$1' (try 'ports -h')" >&2
+        exit 2
+        ;;
+    *)
+        grep -in -- "$1" "$FILE" || exit 0
+        ;;
+esac
