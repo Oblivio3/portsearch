@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Quick access to the network port cheat sheet.
+# Works from any directory once installed in ~/.local/bin.
+
+set -u
+
+find_file() {
+    if [ -n "${PORTS_CHEATSHEET_FILE:-}" ] && [ -r "$PORTS_CHEATSHEET_FILE" ]; then
+        printf '%s\n' "$PORTS_CHEATSHEET_FILE"
+        return 0
+    fi
+
+    script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)"
+    candidates=(
+        "${XDG_DATA_HOME:-$HOME/.local/share}/network-ports-cheatsheet/PORTS.txt"
+        "$script_dir/../PORTS.txt"
+        "$HOME/Documents/network-ports-cheatsheet/PORTS.txt"
+        "$HOME/Documents/network-ports-cheatsheet.txt"
+    )
+
+    for candidate in "${candidates[@]}"; do
+        if [ -r "$candidate" ]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+show_help() {
+    cat <<'EOF'
+ports - network port cheat sheet
+
+USAGE AND FUNCTIONS
+
+  ports
+      Show this help screen (default when you just type "ports").
+
+  ports -h   |   ports --help   |   ports help
+      Show this help screen.
+
+  ports -fullflist
+      Print the ENTIRE cheat sheet. Aliases: -fulllist, --full, -f, full, list
+
+  ports -fullflist | grep -i ftp
+      Pipe the full list into any command (grep, less, head, awk, ...).
+
+  ports <search>
+      Search the cheat sheet for <search>, case-insensitive.
+
+  ports '3306|5432|27017'
+      Extended regex search (multiple terms separated by |).
+
+  ports '^23/'
+      Match a port exactly at the start of a line.
+
+EXAMPLES
+
+  ports
+  ports -h
+  ports -fullflist
+  ports -fullflist | grep -i telnet
+  ports 443
+  ports 'mysql|postgres'
+  ports '^21/'
+
+DATA FILE
+
+  Default: ~/.local/share/network-ports-cheatsheet/PORTS.txt
+  Override: export PORTS_CHEATSHEET_FILE=/path/to/PORTS.txt
+EOF
+}
+
+if ! FILE="$(find_file)"; then
+    echo "ports: could not find PORTS.txt" >&2
+    echo "       set PORTS_CHEATSHEET_FILE or run ./install.sh" >&2
+    exit 1
+fi
+
+case "${1:-}" in
+    ""|-h|--help|help)
+        show_help
+        ;;
+    -fullflist|-fulllist|--full|-f|full|list)
+        cat "$FILE"
+        ;;
+    -*)
+        echo "ports: unknown option '$1' (try 'ports -h')" >&2
+        exit 2
+        ;;
+    *)
+        grep -in -- "$1" "$FILE" || exit 0
+        ;;
+esac
